@@ -304,6 +304,7 @@ app.innerHTML = `
                     <form id="globalSeekForm" class="global-seek-form" autocomplete="off">
                         <input id="globalSeekInput" class="global-seek-input" type="text" inputmode="decimal" placeholder="12.345 or 0:01:30.5" title="Jump to timestamp: decimal seconds (12.345) or 0:01:30.500" aria-label="Jump to timestamp" />
                         <button id="globalSeekBtn" class="chip-button" type="submit">Seek</button>
+                        <button id="globalSeekPauseBtn" class="chip-button" type="button">Seek &amp; pause</button>
                     </form>
                     <button id="globalCopyTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Copy timestamp" aria-label="Copy timestamp">${icon("copy")}</button>
                     <button id="globalCaptureBtn" class="play-pause-button global-bar-btn" type="button" title="Capture frame" aria-label="Capture frame">${icon("download")}</button>
@@ -1469,8 +1470,7 @@ function formatClock(seconds) {
     return `${pad(h)}:${pad(m)}:${s.toFixed(3).padStart(6, "0")}`;
 }
 
-globalSeekForm.addEventListener("submit", (e) => {
-    e.preventDefault();
+function seekAll(pause) {
     const t = parseTimestamp(globalSeekInput.value);
     if (Number.isNaN(t)) {
         globalSeekInput.classList.add("invalid");
@@ -1478,9 +1478,17 @@ globalSeekForm.addEventListener("submit", (e) => {
     }
     globalSeekInput.classList.remove("invalid");
     scrubTargets().forEach((video) => {
+        if (pause) video.pause();
         video.currentTime = Math.min(t, video.duration);
     });
+    syncGlobalPlayPause();
+}
+
+globalSeekForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    seekAll(false);
 });
+document.getElementById("globalSeekPauseBtn").addEventListener("click", () => seekAll(true));
 globalSeekInput.addEventListener("input", () => globalSeekInput.classList.remove("invalid"));
 
 globalCopyTimeBtn.addEventListener("click", async () => {
