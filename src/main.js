@@ -34,6 +34,9 @@ const ICON = {
         '<path stroke-linecap="round" stroke-linejoin="round" d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 110-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 01-1.44-4.282m3.102.069a18.03 18.03 0 01-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 018.835 2.535M10.34 6.66a23.847 23.847 0 008.835-2.535m0 0A23.74 23.74 0 0018.795 3m.38 1.125a23.91 23.91 0 011.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 001.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 010 3.46" />',
     play: '<path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />',
     pause: '<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25v13.5m-7.5-13.5v13.5" />',
+    copy: '<path d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />',
+    download:
+        '<path d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />',
     note: '<path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />',
 };
 
@@ -298,6 +301,12 @@ app.innerHTML = `
                     <button id="globalPlayPauseBtn" class="play-pause-button" type="button" title="Pause" aria-label="Pause">${icon("pause")}</button>
                     <input id="globalScrubber" class="scrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="Scrub all videos" />
                     <span id="globalTimeLabel" class="time-label">0:00</span>
+                    <form id="globalSeekForm" class="global-seek-form" autocomplete="off">
+                        <input id="globalSeekInput" class="global-seek-input" type="text" inputmode="decimal" placeholder="12.345 or 0:01:30.5" title="Jump to timestamp: decimal seconds (12.345) or 0:01:30.500" aria-label="Jump to timestamp" />
+                        <button id="globalSeekBtn" class="chip-button" type="submit">Seek</button>
+                    </form>
+                    <button id="globalCopyTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Copy timestamp" aria-label="Copy timestamp">${icon("copy")}</button>
+                    <button id="globalCaptureBtn" class="play-pause-button global-bar-btn" type="button" title="Capture frame" aria-label="Capture frame">${icon("download")}</button>
                 </div>
             </div>
         </div>
@@ -353,6 +362,10 @@ const globalScrubberBar = document.getElementById("globalScrubberBar");
 const globalScrubber = document.getElementById("globalScrubber");
 const globalPlayPauseBtn = document.getElementById("globalPlayPauseBtn");
 const globalTimeLabel = document.getElementById("globalTimeLabel");
+const globalSeekForm = document.getElementById("globalSeekForm");
+const globalSeekInput = document.getElementById("globalSeekInput");
+const globalCopyTimeBtn = document.getElementById("globalCopyTimeBtn");
+const globalCaptureBtn = document.getElementById("globalCaptureBtn");
 const videoStage = document.getElementById("videoStage");
 const playbackToast = document.getElementById("playbackToast");
 const playbackToastIcon = document.getElementById("playbackToastIcon");
@@ -1434,6 +1447,72 @@ function syncGlobalScrubber() {
     globalScrubber.value = String((ref.currentTime / ref.duration) * 1000);
     globalTimeLabel.textContent = formatTime(ref.currentTime) + " / " + formatTime(ref.duration);
 }
+
+function refVideo() {
+    const videos = scrubTargets();
+    return videos.length ? videos.reduce((a, b) => (b.duration > a.duration ? b : a)) : null;
+}
+
+// Accepts "12.345", "1:30.5", or "0:01:30.500"; returns seconds or NaN.
+function parseTimestamp(text) {
+    const parts = text.trim().split(":");
+    if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p))) return NaN;
+    return parts.reduce((acc, p) => acc * 60 + Number(p), 0);
+}
+
+function formatClock(seconds) {
+    const ms = Math.round(seconds * 1000);
+    const h = Math.floor(ms / 3600000);
+    const m = Math.floor((ms % 3600000) / 60000);
+    const s = (ms % 60000) / 1000;
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${pad(h)}:${pad(m)}:${s.toFixed(3).padStart(6, "0")}`;
+}
+
+globalSeekForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const t = parseTimestamp(globalSeekInput.value);
+    if (Number.isNaN(t)) {
+        globalSeekInput.classList.add("invalid");
+        return;
+    }
+    globalSeekInput.classList.remove("invalid");
+    scrubTargets().forEach((video) => {
+        video.currentTime = Math.min(t, video.duration);
+    });
+});
+globalSeekInput.addEventListener("input", () => globalSeekInput.classList.remove("invalid"));
+
+globalCopyTimeBtn.addEventListener("click", async () => {
+    const ref = refVideo();
+    if (!ref) return;
+    try {
+        await navigator.clipboard.writeText(formatClock(ref.currentTime));
+        globalCopyTimeBtn.title = "Copied!";
+        setTimeout(() => (globalCopyTimeBtn.title = "Copy timestamp"), 1200);
+    } catch {
+        /* clipboard unavailable */
+    }
+});
+
+globalCaptureBtn.addEventListener("click", () => {
+    scrubTargets().forEach((video, i) => {
+        if (!video.videoWidth) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext("2d").drawImage(video, 0, 0);
+        canvas.toBlob((blob) => {
+            if (!blob) return;
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `frame-${i + 1}-${formatClock(video.currentTime).replace(/:/g, "-")}.png`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }, "image/png");
+    });
+});
 
 function syncGlobalPlayPause() {
     const playing = scrubTargets().some((video) => !video.paused);

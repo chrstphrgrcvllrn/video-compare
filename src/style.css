@@ -1181,7 +1181,7 @@ body {
     bottom: 20px;
     transform: translateX(-50%);
     z-index: 50;
-    width: min(720px, calc(100vw - 48px));
+    width: min(980px, calc(100vw - 48px));
     padding: 10px 18px;
     background: var(--bg-panel-translucent);
     backdrop-filter: blur(12px);
@@ -1202,6 +1202,46 @@ body {
 #globalScrubberBar .time-label {
     margin-top: 0;
     white-space: nowrap;
+}
+
+.global-seek-form {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+}
+
+.global-seek-input {
+    width: 150px;
+    padding: 5px 10px;
+    border: 1px solid var(--border-default);
+    border-radius: 999px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+}
+
+.global-seek-input.invalid {
+    border-color: #d92d20;
+}
+
+.global-seek-form .chip-button {
+    padding: 5px 12px;
+    font-size: 13px;
+}
+
+.global-bar-btn {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    color: var(--text-secondary);
+}
+
+.global-bar-btn .icon {
+    width: 18px;
+    height: 18px;
 }
 
 body:has(#globalScrubberBar:not([hidden])) .panel {
