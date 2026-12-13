@@ -1701,17 +1701,24 @@ function endGlobalScrub() {
     globalScrubbing = false;
     cancelAnimationFrame(scrubRaf);
     scrubRaf = 0;
-    applyScrub(true);
+    // Only seek if the handle actually moved; a plain click on it must leave the
+    // video exactly where it is (scrubFrac would be stale from an earlier scrub).
+    if (scrubMoved) applyScrub(true);
+    scrubMoved = false;
     resumeAfterScrub.forEach((video) => video.play().catch(() => {}));
     resumeAfterScrub = [];
 }
 
 globalScrubber.addEventListener("pointerdown", () => {
     globalScrubbing = true;
+    scrubMoved = false;
+    const ref = refVideo();
+    if (ref) scrubFrac = ref.currentTime / ref.duration;
     resumeAfterScrub = scrubTargets().filter((video) => !video.paused);
     resumeAfterScrub.forEach((video) => video.pause());
 });
 let scrubFrac = 0;
+let scrubMoved = false;
 let scrubRaf = 0;
 
 // Seek only videos that aren't mid-seek, using the latest value; re-run when
@@ -1719,12 +1726,16 @@ let scrubRaf = 0;
 function applyScrub(precise) {
     scrubRaf = 0;
     let pending = false;
+    // Every video goes to the same time (as shown on the label, from the longest
+    // video), not the same percentage of its own length; shorter ones stop at their end.
+    const ref = refVideo();
+    const target = ref ? scrubFrac * ref.duration : 0;
     scrubTargets().forEach((video) => {
         if (video.seeking && !precise) {
             pending = true;
             return;
         }
-        const t = scrubFrac * video.duration;
+        const t = Math.min(target, video.duration);
         if (!precise && typeof video.fastSeek === "function") {
             video.fastSeek(t);
         } else {
@@ -1739,6 +1750,7 @@ function scheduleScrub() {
 }
 
 globalScrubber.addEventListener("input", () => {
+    scrubMoved = true;
     scrubFrac = Number(globalScrubber.value) / 1000;
     const videos = scrubTargets();
     const ref = videos.reduce((a, b) => (b.duration > a.duration ? b : a), videos[0]);
@@ -1816,6 +1828,7 @@ function stepKeyScrub(dir) {
         (dir > 0 ? Math.floor(ticks + 1e-6) + 1 : Math.ceil(ticks - 1e-6) - 1) * keyStepSeconds;
     const clamped = Math.min(ref.duration, Math.max(0, next));
     lastKeyTarget = clamped;
+    scrubMoved = true;
     scrubFrac = clamped / ref.duration;
     globalScrubber.value = String(scrubFrac * 1000);
     globalTimeLabel.textContent = formatTime(clamped) + " / " + formatTime(ref.duration);
