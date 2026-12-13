@@ -329,6 +329,7 @@ app.innerHTML = `
                         </form>
                         <div class="global-bar-actions">
                             <button id="globalSaveTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Save timestamp to Notepad" aria-label="Save timestamp to Notepad">${icon("bookmark")}</button>
+                            <button id="globalClearMarkersBtn" class="play-pause-button global-bar-btn" type="button" title="Clear all saved timestamps" aria-label="Clear all saved timestamps" hidden>${icon("trash")}</button>
                             <button id="globalCopyTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Copy timestamp" aria-label="Copy timestamp">${icon("copy")}</button>
                             <button id="globalCaptureBtn" class="play-pause-button global-bar-btn" type="button" title="Capture frame" aria-label="Capture frame">${icon("download")}</button>
                         </div>
@@ -394,6 +395,7 @@ const globalSeekForm = document.getElementById("globalSeekForm");
 const globalSeekInput = document.getElementById("globalSeekInput");
 const globalStepCustom = document.getElementById("globalStepCustom");
 const globalStepSelect = document.getElementById("globalStepSelect");
+const globalClearMarkersBtn = document.getElementById("globalClearMarkersBtn");
 const globalSaveTimeBtn = document.getElementById("globalSaveTimeBtn");
 const globalMarkers = document.getElementById("globalMarkers");
 const globalCopyTimeBtn = document.getElementById("globalCopyTimeBtn");
@@ -1563,6 +1565,7 @@ let markerColorIndex = 0;
 
 function renderMarkers() {
     globalMarkers.replaceChildren();
+    globalClearMarkersBtn.hidden = savedMarkers.length === 0;
     const ref = refVideo();
     if (!ref) return;
     savedMarkers.forEach(({ time, color }) => {
@@ -1603,26 +1606,44 @@ function renderMarkers() {
     });
 }
 
+// Deletes the first Notepad line that is exactly this stamp; returns whether one was found.
+function removeNotepadStampLine(stamp) {
+    const lines = notepadEditor.getText().replace(/\n$/, "").split("\n");
+    const idx = lines.indexOf(stamp);
+    if (idx === -1) return false;
+    let offset = lines.slice(0, idx).reduce((n, l) => n + l.length + 1, 0);
+    let length = stamp.length;
+    if (idx < lines.length - 1) {
+        length += 1;
+    } else if (idx > 0) {
+        offset -= 1;
+        length += 1;
+    }
+    notepadEditor.deleteText(offset, length, "user");
+    return true;
+}
+
 // Drops the marker and the matching Notepad line (only if it's exactly the stamp).
 function removeMarker(time) {
     const stamp = formatClock(time);
     savedMarkers = savedMarkers.filter((m) => formatClock(m.time) !== stamp);
     renderMarkers();
-
-    const lines = notepadEditor.getText().replace(/\n$/, "").split("\n");
-    const idx = lines.indexOf(stamp);
-    if (idx !== -1) {
-        let offset = lines.slice(0, idx).reduce((n, l) => n + l.length + 1, 0);
-        let length = stamp.length;
-        if (idx < lines.length - 1) {
-            length += 1;
-        } else if (idx > 0) {
-            offset -= 1;
-            length += 1;
-        }
-        notepadEditor.deleteText(offset, length, "user");
-    }
+    removeNotepadStampLine(stamp);
     toast("Removed timestamp", { description: stamp });
+}
+
+function clearMarkers() {
+    const count = savedMarkers.length;
+    if (!count) return;
+    savedMarkers.forEach(({ time }) => {
+        const stamp = formatClock(time);
+        // A timestamp saved more than once has one Notepad line per save.
+        while (removeNotepadStampLine(stamp));
+    });
+    savedMarkers = [];
+    markerColorIndex = 0;
+    renderMarkers();
+    toast(count === 1 ? "Cleared 1 timestamp" : `Cleared ${count} timestamps`);
 }
 
 function appendToNotepad(text, color) {
@@ -1631,6 +1652,8 @@ function appendToNotepad(text, color) {
     if (needsBreak) notepadEditor.insertText(end, "\n", { color: false }, "user");
     notepadEditor.insertText(end + (needsBreak ? 1 : 0), text, { color }, "user");
 }
+
+globalClearMarkersBtn.addEventListener("click", clearMarkers);
 
 globalSaveTimeBtn.addEventListener("click", () => {
     const ref = refVideo();

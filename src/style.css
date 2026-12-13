@@ -1357,6 +1357,10 @@ body {
     color: var(--text-secondary);
 }
 
+.global-bar-btn[hidden] {
+    display: none;
+}
+
 .global-bar-btn .icon {
     width: 18px;
     height: 18px;
