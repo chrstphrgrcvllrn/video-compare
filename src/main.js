@@ -316,6 +316,7 @@ app.innerHTML = `
                         <span id="globalTimeLabel" class="time-label">0:00</span>
                     </div>
                     <div class="global-bar-row global-bar-controls">
+                        <label for="globalStepSelect" class="time-label global-step-label">time jump for arrow(&lt; and &gt;)</label>
                         <select id="globalStepSelect" class="safe-zone-select global-step-select" title="Arrow-key time jump" aria-label="Arrow-key time jump">
                             ${KEY_STEP_OPTIONS.map((v) => `<option value="${v}">${v}s</option>`).join("")}
                             <option value="custom">Custom</option>

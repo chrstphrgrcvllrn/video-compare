@@ -1318,6 +1318,12 @@ body {
     display: none;
 }
 
+.global-step-label {
+    flex: none;
+    margin: 0 -4px 0 0;
+    white-space: nowrap;
+}
+
 .global-step-select {
     flex: none;
     max-width: none;
