@@ -1459,6 +1459,7 @@ function syncGlobalScrubber() {
     globalScrubberBar.hidden = videos.length === 0;
     if (videos.length === 0 && savedMarkers.length) {
         savedMarkers = [];
+        markerColorIndex = 0;
         renderMarkers();
     }
     if (globalScrubbing || videos.length === 0) return;
@@ -1511,37 +1512,89 @@ document.getElementById("globalSeekPauseBtn").addEventListener("click", () => se
 globalSeekInput.addEventListener("input", () => globalSeekInput.classList.remove("invalid"));
 
 // Saved timestamps: drawn as labelled ticks on the scrubber and appended to the Notepad.
+// Each saved timestamp gets the next colour; the same colour is used in the Notepad.
+const MARKER_COLORS = [
+    "#f79009",
+    "#12b76a",
+    "#2e90fa",
+    "#7a5af8",
+    "#ee46bc",
+    "#06aed4",
+    "#f04438",
+    "#a16207",
+];
 let savedMarkers = [];
+let markerColorIndex = 0;
 
 function renderMarkers() {
     globalMarkers.replaceChildren();
     const ref = refVideo();
     if (!ref) return;
-    savedMarkers.forEach((time) => {
+    savedMarkers.forEach(({ time, color }) => {
         if (time > ref.duration) return;
-        const marker = document.createElement("button");
-        marker.type = "button";
+        const stamp = formatClock(time);
+        const marker = document.createElement("div");
         marker.className = "global-marker";
+        marker.style.setProperty("--marker-color", color);
         // Keep ticks aligned with the range thumb's travel (thumb is ~16px wide).
         marker.style.left = `calc(${time / ref.duration} * (100% - 16px) + 8px)`;
-        marker.title = "Jump to " + formatClock(time);
-        const label = document.createElement("span");
-        label.className = "global-marker-label";
-        label.textContent = formatClock(time);
-        marker.appendChild(label);
-        marker.addEventListener("click", () => {
+
+        const tick = document.createElement("button");
+        tick.type = "button";
+        tick.className = "global-marker-tick";
+        tick.title = "Jump to " + stamp;
+        tick.setAttribute("aria-label", "Jump to " + stamp);
+        tick.addEventListener("click", () => {
             scrubTargets().forEach((video) => {
                 video.currentTime = Math.min(time, video.duration);
             });
         });
+
+        const label = document.createElement("span");
+        label.className = "global-marker-label";
+        const text = document.createElement("span");
+        text.textContent = stamp;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "global-marker-remove";
+        remove.title = "Remove saved timestamp";
+        remove.setAttribute("aria-label", "Remove " + stamp);
+        remove.innerHTML = "&times;";
+        remove.addEventListener("click", () => removeMarker(time));
+        label.append(text, remove);
+
+        marker.append(tick, label);
         globalMarkers.appendChild(marker);
     });
 }
 
-function appendToNotepad(text) {
+// Drops the marker and the matching Notepad line (only if it's exactly the stamp).
+function removeMarker(time) {
+    const stamp = formatClock(time);
+    savedMarkers = savedMarkers.filter((m) => formatClock(m.time) !== stamp);
+    renderMarkers();
+
+    const lines = notepadEditor.getText().replace(/\n$/, "").split("\n");
+    const idx = lines.indexOf(stamp);
+    if (idx !== -1) {
+        let offset = lines.slice(0, idx).reduce((n, l) => n + l.length + 1, 0);
+        let length = stamp.length;
+        if (idx < lines.length - 1) {
+            length += 1;
+        } else if (idx > 0) {
+            offset -= 1;
+            length += 1;
+        }
+        notepadEditor.deleteText(offset, length, "user");
+    }
+    toast("Removed timestamp", { description: stamp });
+}
+
+function appendToNotepad(text, color) {
     const end = notepadEditor.getLength() - 1;
     const needsBreak = end > 0 && notepadEditor.getText(end - 1, 1) !== "\n";
-    notepadEditor.insertText(end, (needsBreak ? "\n" : "") + text, "user");
+    if (needsBreak) notepadEditor.insertText(end, "\n", { color: false }, "user");
+    notepadEditor.insertText(end + (needsBreak ? 1 : 0), text, { color }, "user");
 }
 
 globalSaveTimeBtn.addEventListener("click", () => {
@@ -1549,11 +1602,13 @@ globalSaveTimeBtn.addEventListener("click", () => {
     if (!ref) return;
     const time = ref.currentTime;
     const stamp = formatClock(time);
-    if (!savedMarkers.some((t) => formatClock(t) === stamp)) {
-        savedMarkers.push(time);
+    let marker = savedMarkers.find((m) => formatClock(m.time) === stamp);
+    if (!marker) {
+        marker = { time, color: MARKER_COLORS[markerColorIndex++ % MARKER_COLORS.length] };
+        savedMarkers.push(marker);
         renderMarkers();
     }
-    appendToNotepad(stamp);
+    appendToNotepad(stamp, marker.color);
     if (notepadPanel.hidden) setNotepadOpen(true);
     toast.success("Saved to Notepad", { description: stamp });
 });
@@ -1665,6 +1720,7 @@ globalScrubber.addEventListener("input", () => {
 // ←/→ on the focused scrubber steps in 0.05s increments (0.05 → 0.10 → 0.15…);
 // holding repeats the step, releasing stops and resumes what was playing.
 const KEY_STEP_SECONDS = 0.05;
+const KEY_STEP_TOLERANCE_SECONDS = 0.01;
 const KEY_REPEAT_DELAY_MS = 300;
 const KEY_REPEAT_MS = 100;
 let keyScrubDir = 0;
@@ -1674,7 +1730,12 @@ function stepKeyScrub(dir) {
     const ref = refVideo();
     if (!ref) return;
     const current = scrubFrac * ref.duration;
-    const ticks = current / KEY_STEP_SECONDS;
+    // Seeks land on frame boundaries, so a video asked for 2.05 can report 2.0499.
+    // Treat a position within the tolerance of a step as being on it, otherwise
+    // the next press targets the same step again and never moves forward.
+    const nearest = Math.round(current / KEY_STEP_SECONDS);
+    const onStep = Math.abs(current - nearest * KEY_STEP_SECONDS) <= KEY_STEP_TOLERANCE_SECONDS;
+    const ticks = onStep ? nearest : current / KEY_STEP_SECONDS;
     const next =
         (dir > 0 ? Math.floor(ticks + 1e-6) + 1 : Math.ceil(ticks - 1e-6) - 1) * KEY_STEP_SECONDS;
     const clamped = Math.min(ref.duration, Math.max(0, next));

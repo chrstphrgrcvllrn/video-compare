@@ -1224,31 +1224,63 @@ body {
 .global-marker {
     position: absolute;
     top: 50%;
+    width: 0;
+    height: 0;
+}
+
+.global-marker-tick {
+    position: absolute;
+    left: -1.5px;
+    top: -8px;
     width: 3px;
     height: 16px;
-    margin: -8px 0 0 -1.5px;
     padding: 0;
     border: 0;
     border-radius: 2px;
-    background: #f79009;
+    background: var(--marker-color, #f79009);
     cursor: pointer;
     pointer-events: auto;
 }
 
 .global-marker-label {
     position: absolute;
-    bottom: calc(100% + 14px);
-    left: 50%;
+    bottom: 22px;
+    left: 0;
     transform: translateX(-50%);
-    padding: 2px 6px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 2px 6px;
     border-radius: 6px;
     background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    color: var(--text-primary);
+    border: 1px solid var(--marker-color, var(--border-default));
+    color: var(--marker-color, var(--text-primary));
+    font-weight: 600;
     font-family: ui-monospace, monospace;
     font-size: 11px;
     white-space: nowrap;
-    pointer-events: none;
+    pointer-events: auto;
+}
+
+.global-marker-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-tertiary);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.global-marker-remove:hover {
+    background: var(--border-subtle);
+    color: var(--text-primary);
 }
 
 .global-seek-form {
