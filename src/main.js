@@ -1,5 +1,7 @@
 import Quill from "quill";
 import "quill/dist/quill.snow.css";
+import { toast } from "vanilla-sonner";
+import "vanilla-sonner/style.css";
 import "./style.css";
 
 const VIDEO_EXT = [".mp4", ".mov", ".webm", ".avi", ".ogg"];
@@ -37,6 +39,8 @@ const ICON = {
     copy: '<path d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />',
     download:
         '<path d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />',
+    bookmark:
+        '<path d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />',
     note: '<path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />',
 };
 
@@ -299,13 +303,17 @@ app.innerHTML = `
                 <button id="sliderNextBtn" class="slider-arrow slider-arrow-next" type="button" title="Next video" aria-label="Next video" hidden>${icon("chevronRight")}</button>
                 <div id="globalScrubberBar" hidden>
                     <button id="globalPlayPauseBtn" class="play-pause-button" type="button" title="Pause" aria-label="Pause">${icon("pause")}</button>
-                    <input id="globalScrubber" class="scrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="Scrub all videos" />
+                    <div class="global-scrubber-wrap">
+                        <div id="globalMarkers" class="global-markers"></div>
+                        <input id="globalScrubber" class="scrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="Scrub all videos" />
+                    </div>
                     <span id="globalTimeLabel" class="time-label">0:00</span>
                     <form id="globalSeekForm" class="global-seek-form" autocomplete="off">
                         <input id="globalSeekInput" class="global-seek-input" type="text" inputmode="decimal" placeholder="12.345 or 0:01:30.5" title="Jump to timestamp: decimal seconds (12.345) or 0:01:30.500" aria-label="Jump to timestamp" />
                         <button id="globalSeekBtn" class="chip-button" type="submit">Seek</button>
                         <button id="globalSeekPauseBtn" class="chip-button" type="button">Seek &amp; pause</button>
                     </form>
+                    <button id="globalSaveTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Save timestamp to Notepad" aria-label="Save timestamp to Notepad">${icon("bookmark")}</button>
                     <button id="globalCopyTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Copy timestamp" aria-label="Copy timestamp">${icon("copy")}</button>
                     <button id="globalCaptureBtn" class="play-pause-button global-bar-btn" type="button" title="Capture frame" aria-label="Capture frame">${icon("download")}</button>
                 </div>
@@ -323,6 +331,8 @@ app.innerHTML = `
             <div id="notepadEditor" class="side-panel-body"></div>
         </aside>
     </div>
+
+    <ol id="sonner-toast-container" position="bottom-left" duration="1000" max-toasts="3" theme="light"></ol>
 
     <div id="playbackToast" class="toast" hidden>
         <span id="playbackToastIcon" class="toast-icon"></span>
@@ -365,6 +375,8 @@ const globalPlayPauseBtn = document.getElementById("globalPlayPauseBtn");
 const globalTimeLabel = document.getElementById("globalTimeLabel");
 const globalSeekForm = document.getElementById("globalSeekForm");
 const globalSeekInput = document.getElementById("globalSeekInput");
+const globalSaveTimeBtn = document.getElementById("globalSaveTimeBtn");
+const globalMarkers = document.getElementById("globalMarkers");
 const globalCopyTimeBtn = document.getElementById("globalCopyTimeBtn");
 const globalCaptureBtn = document.getElementById("globalCaptureBtn");
 const videoStage = document.getElementById("videoStage");
@@ -648,6 +660,7 @@ function syncMuteToggleBtn() {
 
 function applyTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
+    document.getElementById("sonner-toast-container")?.setAttribute("theme", theme);
     state.theme = theme;
     try {
         localStorage.setItem(THEME_KEY, theme);
@@ -659,6 +672,7 @@ function applyTheme(theme) {
 function initTheme() {
     const current = document.documentElement.getAttribute("data-theme");
     state.theme = current === "dark" ? "dark" : "light";
+    document.getElementById("sonner-toast-container")?.setAttribute("theme", state.theme);
 }
 
 function saveControlsState() {
@@ -1443,6 +1457,10 @@ let resumeAfterScrub = [];
 function syncGlobalScrubber() {
     const videos = scrubTargets();
     globalScrubberBar.hidden = videos.length === 0;
+    if (videos.length === 0 && savedMarkers.length) {
+        savedMarkers = [];
+        renderMarkers();
+    }
     if (globalScrubbing || videos.length === 0) return;
     const ref = videos.reduce((a, b) => (b.duration > a.duration ? b : a));
     globalScrubber.value = String((ref.currentTime / ref.duration) * 1000);
@@ -1474,6 +1492,7 @@ function seekAll(pause) {
     const t = parseTimestamp(globalSeekInput.value);
     if (Number.isNaN(t)) {
         globalSeekInput.classList.add("invalid");
+        toast.error("Invalid timestamp", { description: "Try 12.345 or 0:01:30.500" });
         return;
     }
     globalSeekInput.classList.remove("invalid");
@@ -1491,19 +1510,70 @@ globalSeekForm.addEventListener("submit", (e) => {
 document.getElementById("globalSeekPauseBtn").addEventListener("click", () => seekAll(true));
 globalSeekInput.addEventListener("input", () => globalSeekInput.classList.remove("invalid"));
 
+// Saved timestamps: drawn as labelled ticks on the scrubber and appended to the Notepad.
+let savedMarkers = [];
+
+function renderMarkers() {
+    globalMarkers.replaceChildren();
+    const ref = refVideo();
+    if (!ref) return;
+    savedMarkers.forEach((time) => {
+        if (time > ref.duration) return;
+        const marker = document.createElement("button");
+        marker.type = "button";
+        marker.className = "global-marker";
+        // Keep ticks aligned with the range thumb's travel (thumb is ~16px wide).
+        marker.style.left = `calc(${time / ref.duration} * (100% - 16px) + 8px)`;
+        marker.title = "Jump to " + formatClock(time);
+        const label = document.createElement("span");
+        label.className = "global-marker-label";
+        label.textContent = formatClock(time);
+        marker.appendChild(label);
+        marker.addEventListener("click", () => {
+            scrubTargets().forEach((video) => {
+                video.currentTime = Math.min(time, video.duration);
+            });
+        });
+        globalMarkers.appendChild(marker);
+    });
+}
+
+function appendToNotepad(text) {
+    const end = notepadEditor.getLength() - 1;
+    const needsBreak = end > 0 && notepadEditor.getText(end - 1, 1) !== "\n";
+    notepadEditor.insertText(end, (needsBreak ? "\n" : "") + text, "user");
+}
+
+globalSaveTimeBtn.addEventListener("click", () => {
+    const ref = refVideo();
+    if (!ref) return;
+    const time = ref.currentTime;
+    const stamp = formatClock(time);
+    if (!savedMarkers.some((t) => formatClock(t) === stamp)) {
+        savedMarkers.push(time);
+        renderMarkers();
+    }
+    appendToNotepad(stamp);
+    if (notepadPanel.hidden) setNotepadOpen(true);
+    toast.success("Saved to Notepad", { description: stamp });
+});
+
 globalCopyTimeBtn.addEventListener("click", async () => {
     const ref = refVideo();
     if (!ref) return;
     try {
         await navigator.clipboard.writeText(formatClock(ref.currentTime));
-        globalCopyTimeBtn.title = "Copied!";
-        setTimeout(() => (globalCopyTimeBtn.title = "Copy timestamp"), 1200);
+        toast.success("Timestamp copied", { description: formatClock(ref.currentTime) });
     } catch {
-        /* clipboard unavailable */
+        toast.error("Couldn't copy to clipboard");
     }
 });
 
 globalCaptureBtn.addEventListener("click", () => {
+    const frames = scrubTargets().filter((video) => video.videoWidth);
+    if (frames.length) {
+        toast.success(frames.length > 1 ? `Captured ${frames.length} frames` : "Frame captured");
+    }
     scrubTargets().forEach((video, i) => {
         if (!video.videoWidth) return;
         const canvas = document.createElement("canvas");
@@ -1592,10 +1662,72 @@ globalScrubber.addEventListener("input", () => {
         applyScrub(true);
     }
 });
+// ←/→ on the focused scrubber steps in 0.05s increments (0.05 → 0.10 → 0.15…);
+// holding repeats the step, releasing stops and resumes what was playing.
+const KEY_STEP_SECONDS = 0.05;
+const KEY_REPEAT_DELAY_MS = 300;
+const KEY_REPEAT_MS = 100;
+let keyScrubDir = 0;
+let keyScrubTimer = 0;
+
+function stepKeyScrub(dir) {
+    const ref = refVideo();
+    if (!ref) return;
+    const current = scrubFrac * ref.duration;
+    const ticks = current / KEY_STEP_SECONDS;
+    const next =
+        (dir > 0 ? Math.floor(ticks + 1e-6) + 1 : Math.ceil(ticks - 1e-6) - 1) * KEY_STEP_SECONDS;
+    const clamped = Math.min(ref.duration, Math.max(0, next));
+    scrubFrac = clamped / ref.duration;
+    globalScrubber.value = String(scrubFrac * 1000);
+    globalTimeLabel.textContent = formatTime(clamped) + " / " + formatTime(ref.duration);
+    applyScrub(true);
+}
+
+function repeatKeyScrub() {
+    if (!keyScrubDir) return;
+    stepKeyScrub(keyScrubDir);
+    keyScrubTimer = setTimeout(repeatKeyScrub, KEY_REPEAT_MS);
+}
+
+function stopKeyScrub() {
+    if (!keyScrubDir) return;
+    keyScrubDir = 0;
+    clearTimeout(keyScrubTimer);
+    endGlobalScrub();
+}
+
+globalScrubber.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const dir = e.key === "ArrowLeft" ? -1 : 1;
+    if (keyScrubDir === dir) return;
+    if (!globalScrubbing) {
+        globalScrubbing = true;
+        resumeAfterScrub = scrubTargets().filter((video) => !video.paused);
+        resumeAfterScrub.forEach((video) => video.pause());
+        const ref = refVideo();
+        scrubFrac = ref ? ref.currentTime / ref.duration : 0;
+    }
+    keyScrubDir = dir;
+    clearTimeout(keyScrubTimer);
+    stepKeyScrub(dir);
+    keyScrubTimer = setTimeout(repeatKeyScrub, KEY_REPEAT_DELAY_MS);
+});
+globalScrubber.addEventListener("keyup", (e) => {
+    if (
+        (e.key === "ArrowLeft" && keyScrubDir === -1) ||
+        (e.key === "ArrowRight" && keyScrubDir === 1)
+    ) {
+        stopKeyScrub();
+    }
+});
+globalScrubber.addEventListener("blur", stopKeyScrub);
 window.addEventListener("pointerup", endGlobalScrub);
 window.addEventListener("pointercancel", endGlobalScrub);
 videoGrid.addEventListener("timeupdate", syncGlobalScrubber, true);
 videoGrid.addEventListener("loadedmetadata", syncGlobalScrubber, true);
+videoGrid.addEventListener("loadedmetadata", renderMarkers, true);
 
 document.addEventListener("keydown", (e) => {
     if (e.code !== "Space") return;
