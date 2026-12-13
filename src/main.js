@@ -9,6 +9,8 @@ const THEME_KEY = "video-preview-theme";
 const CONTROLS_KEY = "video-preview-controls";
 const NOTEPAD_CONTENT_KEY = "video-preview-notepad-content";
 const NOTEPAD_OPEN_KEY = "video-preview-notepad-open";
+const KEY_STEP_STORAGE_KEY = "video-preview-key-step";
+const KEY_STEP_CUSTOM_STORAGE_KEY = "video-preview-key-step-custom";
 const SORT_FILTER_OPEN_KEY = "video-preview-sort-filter-open";
 
 const ICON = {
@@ -60,6 +62,9 @@ function escapeHtml(value) {
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
 }
+
+const KEY_STEP_OPTIONS = [0.05, 0.025, 0.0125, 0.01, 0.005];
+const KEY_STEP_DEFAULT = 0.025;
 
 const SAFE_ZONE_PLATFORMS = {
     none: "None",
@@ -308,6 +313,11 @@ app.innerHTML = `
                         <input id="globalScrubber" class="scrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="Scrub all videos" />
                     </div>
                     <span id="globalTimeLabel" class="time-label">0:00</span>
+                    <select id="globalStepSelect" class="safe-zone-select global-step-select" title="Arrow-key time jump" aria-label="Arrow-key time jump">
+                        ${KEY_STEP_OPTIONS.map((v) => `<option value="${v}">${v}s</option>`).join("")}
+                        <option value="custom">Custom</option>
+                    </select>
+                    <input id="globalStepCustom" class="global-seek-input global-step-custom" type="number" min="0.001" step="any" value="0.1" title="Custom time jump (seconds)" aria-label="Custom time jump in seconds" hidden />
                     <form id="globalSeekForm" class="global-seek-form" autocomplete="off">
                         <input id="globalSeekInput" class="global-seek-input" type="text" inputmode="decimal" placeholder="12.345 or 0:01:30.5" title="Jump to timestamp: decimal seconds (12.345) or 0:01:30.500" aria-label="Jump to timestamp" />
                         <button id="globalSeekBtn" class="chip-button" type="submit">Seek</button>
@@ -375,6 +385,8 @@ const globalPlayPauseBtn = document.getElementById("globalPlayPauseBtn");
 const globalTimeLabel = document.getElementById("globalTimeLabel");
 const globalSeekForm = document.getElementById("globalSeekForm");
 const globalSeekInput = document.getElementById("globalSeekInput");
+const globalStepCustom = document.getElementById("globalStepCustom");
+const globalStepSelect = document.getElementById("globalStepSelect");
 const globalSaveTimeBtn = document.getElementById("globalSaveTimeBtn");
 const globalMarkers = document.getElementById("globalMarkers");
 const globalCopyTimeBtn = document.getElementById("globalCopyTimeBtn");
@@ -419,7 +431,8 @@ function extractName(filename) {
 
 function formatTime(seconds) {
     if (!isFinite(seconds) || seconds < 0) return "0:00.0000";
-    const ms = Math.floor(seconds * 10000);
+    // Epsilon so float error (2.05 * 10000 = 20499.999…) doesn't display as 2.0499.
+    const ms = Math.floor(seconds * 10000 + 1e-3);
     const m = Math.floor(ms / 600000);
     const s = ((ms % 600000) / 10000).toFixed(4).padStart(7, "0");
     return m + ":" + s;
@@ -1454,6 +1467,21 @@ function scrubTargets() {
 let globalScrubbing = false;
 let resumeAfterScrub = [];
 
+// Keep the floating bar centred over the main panel (between the Sort & Filter
+// and Notepad side panels) instead of the whole window. The observer also fires
+// while the panels animate open/closed.
+const mainPanel = document.querySelector(".panel");
+
+function layoutGlobalBar() {
+    const rect = mainPanel.getBoundingClientRect();
+    globalScrubberBar.style.left = rect.left + rect.width / 2 + "px";
+    globalScrubberBar.style.width = Math.max(320, Math.min(1500, rect.width - 48)) + "px";
+}
+
+new ResizeObserver(layoutGlobalBar).observe(mainPanel);
+window.addEventListener("resize", layoutGlobalBar);
+layoutGlobalBar();
+
 function syncGlobalScrubber() {
     const videos = scrubTargets();
     globalScrubberBar.hidden = videos.length === 0;
@@ -1719,12 +1747,52 @@ globalScrubber.addEventListener("input", () => {
 });
 // ←/→ on the focused scrubber steps in 0.05s increments (0.05 → 0.10 → 0.15…);
 // holding repeats the step, releasing stops and resumes what was playing.
-const KEY_STEP_SECONDS = 0.05;
+let keyStepSeconds = KEY_STEP_DEFAULT;
 const KEY_STEP_TOLERANCE_SECONDS = 0.01;
 const KEY_REPEAT_DELAY_MS = 300;
 const KEY_REPEAT_MS = 100;
 let keyScrubDir = 0;
 let keyScrubTimer = 0;
+// Last position a key press asked for. Videos snap to frames, so re-reading
+// currentTime on the next tap would lose steps smaller than a frame.
+let lastKeyTarget = null;
+
+function applyStepChoice() {
+    const custom = globalStepSelect.value === "custom";
+    globalStepCustom.hidden = !custom;
+    if (custom) {
+        const v = Number(globalStepCustom.value);
+        // Ignore empty/invalid input and keep the last good step.
+        if (Number.isFinite(v) && v >= 0.001) keyStepSeconds = v;
+    } else {
+        keyStepSeconds = Number(globalStepSelect.value);
+    }
+    try {
+        localStorage.setItem(KEY_STEP_STORAGE_KEY, globalStepSelect.value);
+        localStorage.setItem(KEY_STEP_CUSTOM_STORAGE_KEY, globalStepCustom.value);
+    } catch {
+        /* localStorage unavailable */
+    }
+}
+
+try {
+    const saved = localStorage.getItem(KEY_STEP_STORAGE_KEY);
+    const savedCustom = localStorage.getItem(KEY_STEP_CUSTOM_STORAGE_KEY);
+    if (savedCustom) globalStepCustom.value = savedCustom;
+    if (saved === "custom" || KEY_STEP_OPTIONS.includes(Number(saved))) {
+        globalStepSelect.value = saved;
+    } else {
+        globalStepSelect.value = String(KEY_STEP_DEFAULT);
+    }
+} catch {
+    globalStepSelect.value = String(KEY_STEP_DEFAULT);
+}
+applyStepChoice();
+globalStepSelect.addEventListener("change", () => {
+    applyStepChoice();
+    if (globalStepSelect.value === "custom") globalStepCustom.focus();
+});
+globalStepCustom.addEventListener("input", applyStepChoice);
 
 function stepKeyScrub(dir) {
     const ref = refVideo();
@@ -1733,12 +1801,14 @@ function stepKeyScrub(dir) {
     // Seeks land on frame boundaries, so a video asked for 2.05 can report 2.0499.
     // Treat a position within the tolerance of a step as being on it, otherwise
     // the next press targets the same step again and never moves forward.
-    const nearest = Math.round(current / KEY_STEP_SECONDS);
-    const onStep = Math.abs(current - nearest * KEY_STEP_SECONDS) <= KEY_STEP_TOLERANCE_SECONDS;
-    const ticks = onStep ? nearest : current / KEY_STEP_SECONDS;
+    const tolerance = Math.min(KEY_STEP_TOLERANCE_SECONDS, keyStepSeconds / 2);
+    const nearest = Math.round(current / keyStepSeconds);
+    const onStep = Math.abs(current - nearest * keyStepSeconds) <= tolerance;
+    const ticks = onStep ? nearest : current / keyStepSeconds;
     const next =
-        (dir > 0 ? Math.floor(ticks + 1e-6) + 1 : Math.ceil(ticks - 1e-6) - 1) * KEY_STEP_SECONDS;
+        (dir > 0 ? Math.floor(ticks + 1e-6) + 1 : Math.ceil(ticks - 1e-6) - 1) * keyStepSeconds;
     const clamped = Math.min(ref.duration, Math.max(0, next));
+    lastKeyTarget = clamped;
     scrubFrac = clamped / ref.duration;
     globalScrubber.value = String(scrubFrac * 1000);
     globalTimeLabel.textContent = formatTime(clamped) + " / " + formatTime(ref.duration);
@@ -1768,7 +1838,13 @@ globalScrubber.addEventListener("keydown", (e) => {
         resumeAfterScrub = scrubTargets().filter((video) => !video.paused);
         resumeAfterScrub.forEach((video) => video.pause());
         const ref = refVideo();
-        scrubFrac = ref ? ref.currentTime / ref.duration : 0;
+        const wasPlaying = resumeAfterScrub.length > 0;
+        const continuing =
+            ref &&
+            !wasPlaying &&
+            lastKeyTarget !== null &&
+            Math.abs(ref.currentTime - lastKeyTarget) <= 0.1;
+        scrubFrac = ref ? (continuing ? lastKeyTarget : ref.currentTime) / ref.duration : 0;
     }
     keyScrubDir = dir;
     clearTimeout(keyScrubTimer);
