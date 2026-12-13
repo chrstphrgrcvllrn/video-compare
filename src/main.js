@@ -307,25 +307,31 @@ app.innerHTML = `
                 <div id="videoGrid"></div>
                 <button id="sliderNextBtn" class="slider-arrow slider-arrow-next" type="button" title="Next video" aria-label="Next video" hidden>${icon("chevronRight")}</button>
                 <div id="globalScrubberBar" hidden>
-                    <button id="globalPlayPauseBtn" class="play-pause-button" type="button" title="Pause" aria-label="Pause">${icon("pause")}</button>
-                    <div class="global-scrubber-wrap">
-                        <div id="globalMarkers" class="global-markers"></div>
-                        <input id="globalScrubber" class="scrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="Scrub all videos" />
+                    <div class="global-bar-row">
+                        <button id="globalPlayPauseBtn" class="play-pause-button" type="button" title="Pause" aria-label="Pause">${icon("pause")}</button>
+                        <div class="global-scrubber-wrap">
+                            <div id="globalMarkers" class="global-markers"></div>
+                            <input id="globalScrubber" class="scrubber" type="range" min="0" max="1000" step="1" value="0" aria-label="Scrub all videos" />
+                        </div>
+                        <span id="globalTimeLabel" class="time-label">0:00</span>
                     </div>
-                    <span id="globalTimeLabel" class="time-label">0:00</span>
-                    <select id="globalStepSelect" class="safe-zone-select global-step-select" title="Arrow-key time jump" aria-label="Arrow-key time jump">
-                        ${KEY_STEP_OPTIONS.map((v) => `<option value="${v}">${v}s</option>`).join("")}
-                        <option value="custom">Custom</option>
-                    </select>
-                    <input id="globalStepCustom" class="global-seek-input global-step-custom" type="number" min="0.001" step="any" value="0.1" title="Custom time jump (seconds)" aria-label="Custom time jump in seconds" hidden />
-                    <form id="globalSeekForm" class="global-seek-form" autocomplete="off">
-                        <input id="globalSeekInput" class="global-seek-input" type="text" inputmode="decimal" placeholder="12.345 or 0:01:30.5" title="Jump to timestamp: decimal seconds (12.345) or 0:01:30.500" aria-label="Jump to timestamp" />
-                        <button id="globalSeekBtn" class="chip-button" type="submit">Seek</button>
-                        <button id="globalSeekPauseBtn" class="chip-button" type="button">Seek &amp; pause</button>
-                    </form>
-                    <button id="globalSaveTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Save timestamp to Notepad" aria-label="Save timestamp to Notepad">${icon("bookmark")}</button>
-                    <button id="globalCopyTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Copy timestamp" aria-label="Copy timestamp">${icon("copy")}</button>
-                    <button id="globalCaptureBtn" class="play-pause-button global-bar-btn" type="button" title="Capture frame" aria-label="Capture frame">${icon("download")}</button>
+                    <div class="global-bar-row global-bar-controls">
+                        <select id="globalStepSelect" class="safe-zone-select global-step-select" title="Arrow-key time jump" aria-label="Arrow-key time jump">
+                            ${KEY_STEP_OPTIONS.map((v) => `<option value="${v}">${v}s</option>`).join("")}
+                            <option value="custom">Custom</option>
+                        </select>
+                        <input id="globalStepCustom" class="global-seek-input global-step-custom" type="number" min="0.001" step="any" value="0.1" title="Custom time jump (seconds)" aria-label="Custom time jump in seconds" hidden />
+                        <form id="globalSeekForm" class="global-seek-form" autocomplete="off">
+                            <input id="globalSeekInput" class="global-seek-input" type="text" inputmode="decimal" placeholder="12.345 or 0:01:30.5" title="Jump to timestamp: decimal seconds (12.345) or 0:01:30.500" aria-label="Jump to timestamp" />
+                            <button id="globalSeekBtn" class="chip-button" type="submit">Seek</button>
+                            <button id="globalSeekPauseBtn" class="chip-button" type="button">Seek &amp; pause</button>
+                        </form>
+                        <div class="global-bar-actions">
+                            <button id="globalSaveTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Save timestamp to Notepad" aria-label="Save timestamp to Notepad">${icon("bookmark")}</button>
+                            <button id="globalCopyTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Copy timestamp" aria-label="Copy timestamp">${icon("copy")}</button>
+                            <button id="globalCaptureBtn" class="play-pause-button global-bar-btn" type="button" title="Capture frame" aria-label="Capture frame">${icon("download")}</button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
