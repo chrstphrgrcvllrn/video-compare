@@ -1076,6 +1076,82 @@ body {
     width: 280px;
 }
 
+.notepad-duration {
+    flex-shrink: 0;
+    width: 360px;
+    padding: 10px 20px 12px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    font-variant-numeric: tabular-nums;
+}
+
+.notepad-duration-title {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--text-tertiary);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.notepad-duration-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    min-height: 52px;
+    max-height: 140px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.notepad-duration-result {
+    max-height: 120px;
+    margin-top: 8px;
+    overflow-y: auto;
+}
+
+.notepad-duration-result.empty {
+    color: var(--text-tertiary);
+    font-size: 12px;
+}
+
+.notepad-duration-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 0;
+    font-size: 12px;
+}
+
+.notepad-duration-row.total {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border-subtle);
+    font-weight: 600;
+}
+
+.notepad-duration-range {
+    color: var(--text-secondary);
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+}
+
+.notepad-duration-value {
+    color: var(--text-primary);
+    font-family: ui-monospace, monospace;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
 .notepad-panel .ql-toolbar.ql-snow {
     flex-shrink: 0;
     border: none;
@@ -1166,6 +1242,7 @@ body {
     }
 
     .side-panel-header,
+    .notepad-duration,
     .side-panel-body {
         width: auto;
     }

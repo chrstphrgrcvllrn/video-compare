@@ -347,6 +347,11 @@ app.innerHTML = `
                 </div>
             </div>
             <div id="notepadEditor" class="side-panel-body"></div>
+            <div class="notepad-duration">
+                <label for="notepadDurationInput" class="notepad-duration-title">Duration</label>
+                <textarea id="notepadDurationInput" class="notepad-duration-input" rows="2" spellcheck="false" placeholder="00:00:01.725&#10;00:00:03.575"></textarea>
+                <div id="notepadDurationResult" class="notepad-duration-result"></div>
+            </div>
         </aside>
     </div>
 
@@ -409,6 +414,8 @@ const infoToastPanel = document.getElementById("infoToastPanel");
 const notepadToggle = document.getElementById("notepadToggle");
 const notepadPanel = document.getElementById("notepadPanel");
 const notepadCloseBtn = document.getElementById("notepadCloseBtn");
+const notepadDurationInput = document.getElementById("notepadDurationInput");
+const notepadDurationResult = document.getElementById("notepadDurationResult");
 const notepadClearBtn = document.getElementById("notepadClearBtn");
 
 const notepadEditor = new Quill("#notepadEditor", {
@@ -1373,6 +1380,59 @@ notepadClearBtn.addEventListener("click", () => {
     notepadEditor.focus();
 });
 
+// Duration calculator under the Notepad: type or paste timestamps, e.g.
+// 00:00:01.725 / 00:00:03.575 → 1.850s. Shows each consecutive pair and, with
+// three or more, the span from the first to the last.
+const NOTEPAD_STAMP_RE = /\d+:\d{1,2}(?::\d{1,2})?(?:\.\d+)?/g;
+const NOTEPAD_DURATION_KEY = "video-preview-notepad-duration";
+
+function renderNotepadDuration() {
+    const stamps = (notepadDurationInput.value.match(NOTEPAD_STAMP_RE) || [])
+        .map((text) => ({ text, seconds: parseTimestamp(text) }))
+        .filter((stamp) => !Number.isNaN(stamp.seconds));
+    notepadDurationResult.replaceChildren();
+    if (stamps.length < 2) {
+        notepadDurationResult.textContent = "Enter two timestamps to see the duration";
+        notepadDurationResult.classList.add("empty");
+        return;
+    }
+    notepadDurationResult.classList.remove("empty");
+
+    const addRow = (label, seconds, total) => {
+        const row = document.createElement("div");
+        row.className = "notepad-duration-row" + (total ? " total" : "");
+        const range = document.createElement("span");
+        range.className = "notepad-duration-range";
+        range.textContent = label;
+        const value = document.createElement("span");
+        value.className = "notepad-duration-value";
+        value.textContent = `${seconds.toFixed(3)}s`;
+        value.title = formatClock(seconds);
+        row.append(range, value);
+        notepadDurationResult.appendChild(row);
+    };
+
+    for (let i = 1; i < stamps.length; i++) {
+        const a = stamps[i - 1];
+        const b = stamps[i];
+        addRow(`${a.text} → ${b.text}`, Math.abs(b.seconds - a.seconds), false);
+    }
+    if (stamps.length > 2) {
+        const first = stamps[0];
+        const last = stamps[stamps.length - 1];
+        addRow("First → last", Math.abs(last.seconds - first.seconds), true);
+    }
+}
+
+notepadDurationInput.addEventListener("input", () => {
+    renderNotepadDuration();
+    try {
+        localStorage.setItem(NOTEPAD_DURATION_KEY, notepadDurationInput.value);
+    } catch {
+        /* localStorage unavailable */
+    }
+});
+
 notepadEditor.on("text-change", (delta, oldDelta, source) => {
     if (source !== "user") return;
     saveNotepadContent();
@@ -1391,6 +1451,7 @@ function initNotepad() {
             }
         }
 
+        notepadDurationInput.value = localStorage.getItem(NOTEPAD_DURATION_KEY) || "";
         if (localStorage.getItem(NOTEPAD_OPEN_KEY) === "1") {
             setNotepadOpen(true);
         }
@@ -1936,4 +1997,5 @@ initTheme();
 applyControlsState(loadControlsState());
 syncMuteToggleBtn();
 initNotepad();
+renderNotepadDuration();
 initSortFilter();
