@@ -1565,6 +1565,52 @@ function seekAll(pause) {
     syncGlobalPlayPause();
 }
 
+// Clicking a timestamp written in the Notepad seeks all videos to it.
+function seekAllTo(seconds) {
+    scrubTargets().forEach((video) => {
+        video.currentTime = Math.min(seconds, video.duration);
+    });
+    syncGlobalPlayPause();
+}
+
+// Finds the timestamp under a mouse position, using the text's on-screen bounds
+// so only clicks directly on the timestamp count (not the empty space after it).
+function notepadTimestampAt(clientX, clientY) {
+    const container = notepadEditor.container.getBoundingClientRect();
+    const x = clientX - container.left;
+    const y = clientY - container.top;
+    const text = notepadEditor.getText();
+    for (const match of text.matchAll(NOTEPAD_STAMP_RE)) {
+        const seconds = parseTimestamp(match[0]);
+        if (Number.isNaN(seconds)) continue;
+        const b = notepadEditor.getBounds(match.index, match[0].length);
+        if (x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height) {
+            return seconds;
+        }
+    }
+    return null;
+}
+
+let notepadHoverRaf = 0;
+notepadEditor.root.addEventListener("mousemove", (e) => {
+    if (notepadHoverRaf) return;
+    const { clientX, clientY } = e;
+    notepadHoverRaf = requestAnimationFrame(() => {
+        notepadHoverRaf = 0;
+        const hit = notepadTimestampAt(clientX, clientY) !== null;
+        notepadEditor.root.classList.toggle("over-timestamp", hit);
+    });
+});
+notepadEditor.root.addEventListener("mouseleave", () => {
+    notepadEditor.root.classList.remove("over-timestamp");
+});
+notepadEditor.root.addEventListener("click", (e) => {
+    // A drag-selection isn't a click on the timestamp.
+    if (!window.getSelection().isCollapsed) return;
+    const seconds = notepadTimestampAt(e.clientX, e.clientY);
+    if (seconds !== null) seekAllTo(seconds);
+});
+
 globalSeekForm.addEventListener("submit", (e) => {
     e.preventDefault();
     seekAll(false);

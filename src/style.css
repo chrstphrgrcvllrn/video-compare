@@ -1176,6 +1176,10 @@ body {
     line-height: 1.7;
 }
 
+.notepad-panel .ql-editor.over-timestamp {
+    cursor: pointer;
+}
+
 .notepad-panel .ql-editor.ql-blank::before {
     left: 20px;
     right: 20px;
