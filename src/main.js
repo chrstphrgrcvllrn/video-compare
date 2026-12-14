@@ -66,54 +66,44 @@ function escapeHtml(value) {
 const KEY_STEP_OPTIONS = [0.05, 0.025, 0.0125, 0.01, 0.005];
 const KEY_STEP_DEFAULT = 0.025;
 
-const SAFE_ZONE_PLATFORMS = {
-    none: "None",
-    meta_stories: "Meta Stories",
-    meta_reels: "Meta Reels",
-    tiktok: "TikTok",
-};
-
-const SAFE_ZONE_OPTIONS = Object.entries(SAFE_ZONE_PLATFORMS)
-    .map(([value, label]) => `<option value="${value}">${label}</option>`)
-    .join("");
-
-// Portrait bars (% of frame) per platform; icon is an extra [x, y, w, h] block.
-const PORTRAIT_ZONES = {
-    meta_stories: { top: 14, bottom: 20, side: 6 },
-    meta_reels: { top: 14, bottom: 35, side: 6, icon: [83, 60, 11, 5] },
-    tiktok: { top: 13.09, bottom: 33.5, side: 11, icon: [78, 18.7, 11, 47.8] },
-};
-
-// Returns [x, y, w, h] rectangles (in %) to highlight for a platform at an aspect ratio.
-function safeZoneRects(platform, aspect) {
-    if (platform === "none" || !aspect) return [];
-    let zone;
-    if (aspect < 0.8) {
-        zone = PORTRAIT_ZONES[platform];
-    } else if (aspect < 0.95) {
-        zone = { top: 4.81, bottom: 4.81, side: 6.02 };
-    } else if (aspect <= 20 / 19) {
-        zone = { top: 4.35, bottom: 4.35, side: 4.35 };
-    } else {
-        zone = { top: 9.26, bottom: 9.26, side: 5.21 };
-    }
-    const { top, bottom, side, icon } = zone;
-    const midH = 100 - top - bottom;
-    const rects = [
-        [0, 0, 100, top],
-        [0, 100 - bottom, 100, bottom],
-        [0, top, side, midH],
-        [100 - side, top, side, midH],
-    ];
-    if (icon) rects.push(icon);
-    return rects;
-}
-
 const RELEASE_NOTES = [
+    {
+        date: "December 14, 2026",
+        items: [
+            "Added a Duration calculator at the bottom of the Notepad: type or paste timestamps (e.g. 00:00:01.725 and 00:00:03.575) to see the duration between them",
+            "Capture frame now opens a preview of the captured images and asks whether to save them as image files",
+            "Save timestamp and Capture frame buttons now show their names",
+            "The scrubber handle turns yellow and beats while selected, and arrow keys now leave the videos paused",
+            "Removed Safe zone overlays (outdated)",
+        ],
+    },
+    {
+        date: "December 13, 2026",
+        items: [
+            "Added toast notifications for actions like copying a timestamp, capturing a frame, and invalid timestamps",
+            "Video names now wrap onto multiple lines instead of being cut off with an ellipsis",
+            "Left/right arrow keys on the selected scrubber step the time in small increments (0.025s by default); hold to repeat",
+            "Added a time jump dropdown (0.05, 0.025, 0.0125, 0.01, 0.005 or a custom value) for the arrow-key step",
+            "Added Save timestamp: marks the current position on the scrubber with a coloured label and adds it to the Notepad; click a mark to jump back to it, remove one with its ×, or clear them all",
+            "Fixed arrow-key stepping getting stuck near frame boundaries, and times like 2.05 showing as 2.0499",
+            "The scrubber bar is now two rows, wider, and centred over the main area between the side panels",
+            "Fixed the scrubber jumping when clicking its handle, and made every video seek to the same time",
+        ],
+    },
+    {
+        date: "December 6, 2026",
+        items: [
+            "Added a timestamp box to the scrubber bar: enter decimal seconds (12.345) or 0:01:30.500, then Seek, or Seek & pause to also pause the videos",
+            "Added Copy timestamp and Capture frame buttons to the scrubber bar",
+        ],
+    },
     {
         date: "October 16, 2026",
         items: [
             "Added a floating scrubber at the bottom of the screen that scrubs all videos together: dragging pauses them, and releasing resumes the ones that were playing",
+            "Video times now show 4 decimal places",
+            "Added a play/pause button beside the global scrubber",
+            "Added per-video and global safe zone overlays (removed on December 14)",
         ],
     },
     {
@@ -279,13 +269,6 @@ app.innerHTML = `
                         <button type="button" class="spinner-btn" data-step="1" aria-label="Increase per row">&plus;</button>
                     </div>
                 </div>
-                <div class="sort-group">
-                    <label for="safeZoneAll">Safe zone</label>
-                    <select id="safeZoneAll">
-                        <option value="mixed" disabled hidden>Mixed</option>
-                        ${SAFE_ZONE_OPTIONS}
-                    </select>
-                </div>
                 <button id="refreshBtn" class="chip-button" type="button">${icon("refresh")}<span class="btn-label">Replay</span></button>
                 <button id="muteToggleBtn" class="chip-button chip-button-icon" type="button" title="Mute All" aria-label="Mute All">${icon("speakerOff")}</button>
                 <button id="unfocusAllBtn" class="chip-button chip-button-icon" type="button" title="Unfocus All" aria-label="Unfocus All">${icon("focus")}</button>
@@ -317,7 +300,7 @@ app.innerHTML = `
                     </div>
                     <div class="global-bar-row global-bar-controls">
                         <label for="globalStepSelect" class="time-label global-step-label">time jump for arrow(&lt; and &gt;)</label>
-                        <select id="globalStepSelect" class="safe-zone-select global-step-select" title="Arrow-key time jump" aria-label="Arrow-key time jump">
+                        <select id="globalStepSelect" class="compact-select global-step-select" title="Arrow-key time jump" aria-label="Arrow-key time jump">
                             ${KEY_STEP_OPTIONS.map((v) => `<option value="${v}">${v}s</option>`).join("")}
                             <option value="custom">Custom</option>
                         </select>
@@ -328,10 +311,10 @@ app.innerHTML = `
                             <button id="globalSeekPauseBtn" class="chip-button" type="button">Seek &amp; pause</button>
                         </form>
                         <div class="global-bar-actions">
-                            <button id="globalSaveTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Save timestamp to Notepad" aria-label="Save timestamp to Notepad">${icon("bookmark")}</button>
+                            <button id="globalSaveTimeBtn" class="chip-button global-bar-chip" type="button" title="Save timestamp to Notepad" aria-label="Save timestamp to Notepad">${icon("bookmark")}<span>Save timestamp</span></button>
                             <button id="globalClearMarkersBtn" class="play-pause-button global-bar-btn" type="button" title="Clear all saved timestamps" aria-label="Clear all saved timestamps" hidden>${icon("trash")}</button>
                             <button id="globalCopyTimeBtn" class="play-pause-button global-bar-btn" type="button" title="Copy timestamp" aria-label="Copy timestamp">${icon("copy")}</button>
-                            <button id="globalCaptureBtn" class="play-pause-button global-bar-btn" type="button" title="Capture frame" aria-label="Capture frame">${icon("download")}</button>
+                            <button id="globalCaptureBtn" class="chip-button global-bar-chip" type="button" title="Capture frame" aria-label="Capture frame">${icon("download")}<span>Capture frame</span></button>
                         </div>
                     </div>
                 </div>
@@ -353,6 +336,22 @@ app.innerHTML = `
                 <div id="notepadDurationResult" class="notepad-duration-result"></div>
             </div>
         </aside>
+    </div>
+
+    <div id="captureModal" class="capture-modal" hidden>
+        <div class="capture-modal-backdrop" data-close></div>
+        <div class="capture-modal-card" role="dialog" aria-modal="true" aria-labelledby="captureModalTitle">
+            <div class="capture-modal-header">
+                <h2 id="captureModalTitle">Captured frames</h2>
+                <button id="captureModalClose" class="side-panel-icon-btn" type="button" aria-label="Close">&times;</button>
+            </div>
+            <div id="captureModalGrid" class="capture-modal-grid"></div>
+            <p class="capture-modal-note">Save these images as image files?</p>
+            <div class="capture-modal-actions">
+                <button id="captureModalCancel" class="chip-button" type="button">Cancel</button>
+                <button id="captureModalSave" class="chip-button capture-modal-save" type="button">${icon("download")}<span>Save as image</span></button>
+            </div>
+        </div>
     </div>
 
     <ol id="sonner-toast-container" position="bottom-left" duration="1000" max-toasts="3" theme="light"></ol>
@@ -382,7 +381,6 @@ const sizeSpinner = document.getElementById("sizeSpinner");
 const perRowInput = document.getElementById("perRowInput");
 const perRowSpinner = document.getElementById("perRowSpinner");
 const refreshBtn = document.getElementById("refreshBtn");
-const safeZoneAll = document.getElementById("safeZoneAll");
 const muteToggleBtn = document.getElementById("muteToggleBtn");
 const unfocusAllBtn = document.getElementById("unfocusAllBtn");
 const labelsBtn = document.getElementById("labelsBtn");
@@ -404,6 +402,9 @@ const globalClearMarkersBtn = document.getElementById("globalClearMarkersBtn");
 const globalSaveTimeBtn = document.getElementById("globalSaveTimeBtn");
 const globalMarkers = document.getElementById("globalMarkers");
 const globalCopyTimeBtn = document.getElementById("globalCopyTimeBtn");
+const captureModal = document.getElementById("captureModal");
+const captureModalGrid = document.getElementById("captureModalGrid");
+const captureModalSave = document.getElementById("captureModalSave");
 const globalCaptureBtn = document.getElementById("globalCaptureBtn");
 const videoStage = document.getElementById("videoStage");
 const playbackToast = document.getElementById("playbackToast");
@@ -864,38 +865,11 @@ function buildItem(item) {
         video.play().catch(() => {});
     });
 
-    const safeZoneSelect = document.createElement("select");
-    safeZoneSelect.className = "safe-zone-select";
-    safeZoneSelect.title = "Safe zone";
-    safeZoneSelect.setAttribute("aria-label", "Safe zone");
-    safeZoneSelect.innerHTML = SAFE_ZONE_OPTIONS;
-    safeZoneSelect.value = safeZoneAll.value in SAFE_ZONE_PLATFORMS ? safeZoneAll.value : "none";
-
-    const safeZoneOverlay = document.createElement("div");
-    safeZoneOverlay.className = "safe-zone-overlay";
-
-    function renderSafeZone() {
-        safeZoneOverlay.replaceChildren();
-        const aspect = video.videoWidth / video.videoHeight;
-        safeZoneRects(safeZoneSelect.value, aspect).forEach(([x, y, w, h]) => {
-            const block = document.createElement("div");
-            block.style.cssText = `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
-            safeZoneOverlay.appendChild(block);
-        });
-    }
-
-    safeZoneSelect.addEventListener("change", () => {
-        renderSafeZone();
-        syncSafeZoneAll();
-    });
-    video.addEventListener("loadedmetadata", renderSafeZone);
-
     const videoToolbar = document.createElement("div");
     videoToolbar.className = "video-toolbar";
     videoToolbar.appendChild(muteBtn);
     videoToolbar.appendChild(playPauseBtn);
     videoToolbar.appendChild(replayBtn);
-    videoToolbar.appendChild(safeZoneSelect);
     videoToolbar.appendChild(focusBtn);
 
     const scrubber = document.createElement("input");
@@ -988,7 +962,6 @@ function buildItem(item) {
     const videoFrame = document.createElement("div");
     videoFrame.className = "video-frame";
     videoFrame.appendChild(video);
-    videoFrame.appendChild(safeZoneOverlay);
     videoFrame.appendChild(clickIndicator);
 
     wrapper.appendChild(videoFrame);
@@ -1212,24 +1185,6 @@ perRowInput.addEventListener("change", () => {
     state.perRow = clampInput(perRowInput);
     applyPerRow();
     saveControlsState();
-});
-
-function syncSafeZoneAll() {
-    const values = new Set(
-        Array.from(videoGrid.querySelectorAll(".safe-zone-select"), (el) => el.value),
-    );
-    if (values.size === 1) {
-        safeZoneAll.value = values.values().next().value;
-    } else if (values.size > 1) {
-        safeZoneAll.value = "mixed";
-    }
-}
-
-safeZoneAll.addEventListener("change", () => {
-    videoGrid.querySelectorAll(".safe-zone-select").forEach((el) => {
-        el.value = safeZoneAll.value;
-        el.dispatchEvent(new Event("change"));
-    });
 });
 
 refreshBtn.addEventListener("click", () => {
@@ -1552,6 +1507,13 @@ new ResizeObserver(layoutGlobalBar).observe(mainPanel);
 window.addEventListener("resize", layoutGlobalBar);
 layoutGlobalBar();
 
+// The global scrubber's track is drawn by CSS (so only the handle can change colour
+// when selected); --fill tells it how much of the track to paint as played.
+function updateScrubberFill() {
+    const pct = (Number(globalScrubber.value) / Number(globalScrubber.max)) * 100;
+    globalScrubber.style.setProperty("--fill", pct + "%");
+}
+
 function syncGlobalScrubber() {
     const videos = scrubTargets();
     globalScrubberBar.hidden = videos.length === 0;
@@ -1563,6 +1525,7 @@ function syncGlobalScrubber() {
     if (globalScrubbing || videos.length === 0) return;
     const ref = videos.reduce((a, b) => (b.duration > a.duration ? b : a));
     globalScrubber.value = String((ref.currentTime / ref.duration) * 1000);
+    updateScrubberFill();
     globalTimeLabel.textContent = formatTime(ref.currentTime) + " / " + formatTime(ref.duration);
 }
 
@@ -1743,27 +1706,81 @@ globalCopyTimeBtn.addEventListener("click", async () => {
     }
 });
 
-globalCaptureBtn.addEventListener("click", () => {
-    const frames = scrubTargets().filter((video) => video.videoWidth);
-    if (frames.length) {
-        toast.success(frames.length > 1 ? `Captured ${frames.length} frames` : "Frame captured");
-    }
-    scrubTargets().forEach((video, i) => {
-        if (!video.videoWidth) return;
+// Capture frame: grab the current frame of each video, preview them in a modal,
+// and only download once the user confirms.
+let capturedFrames = [];
+
+function closeCaptureModal() {
+    captureModal.hidden = true;
+    captureModalGrid.replaceChildren();
+    capturedFrames.forEach((frame) => URL.revokeObjectURL(frame.url));
+    capturedFrames = [];
+}
+
+function captureFrame(video, index) {
+    return new Promise((resolve) => {
         const canvas = document.createElement("canvas");
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         canvas.getContext("2d").drawImage(video, 0, 0);
+        const name = video.closest(".video-item")?.dataset.name || `video-${index + 1}`;
+        const stamp = formatClock(video.currentTime);
         canvas.toBlob((blob) => {
-            if (!blob) return;
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `frame-${i + 1}-${formatClock(video.currentTime).replace(/:/g, "-")}.png`;
-            a.click();
-            URL.revokeObjectURL(url);
+            if (!blob) return resolve(null);
+            resolve({
+                blob,
+                url: URL.createObjectURL(blob),
+                name,
+                stamp,
+                filename: `${name}-${stamp.replace(/:/g, "-")}.png`,
+                width: canvas.width,
+                height: canvas.height,
+            });
         }, "image/png");
     });
+}
+
+globalCaptureBtn.addEventListener("click", async () => {
+    const videos = scrubTargets().filter((video) => video.videoWidth);
+    if (!videos.length) return;
+    const frames = (await Promise.all(videos.map(captureFrame))).filter(Boolean);
+    if (!frames.length) return;
+
+    closeCaptureModal();
+    capturedFrames = frames;
+    frames.forEach((frame) => {
+        const figure = document.createElement("figure");
+        figure.className = "capture-modal-item";
+        const img = document.createElement("img");
+        img.src = frame.url;
+        img.alt = `${frame.name} at ${frame.stamp}`;
+        const caption = document.createElement("figcaption");
+        caption.textContent = `${frame.name} · ${frame.stamp} · ${frame.width}×${frame.height}`;
+        figure.append(img, caption);
+        captureModalGrid.appendChild(figure);
+    });
+    captureModalSave.querySelector("span").textContent =
+        frames.length > 1 ? `Save ${frames.length} images` : "Save as image";
+    captureModal.hidden = false;
+    captureModalSave.focus();
+});
+
+captureModalSave.addEventListener("click", () => {
+    const count = capturedFrames.length;
+    capturedFrames.forEach((frame) => {
+        const a = document.createElement("a");
+        a.href = frame.url;
+        a.download = frame.filename;
+        a.click();
+    });
+    closeCaptureModal();
+    toast.success(count > 1 ? `Saved ${count} images` : "Saved image");
+});
+document.getElementById("captureModalCancel").addEventListener("click", closeCaptureModal);
+document.getElementById("captureModalClose").addEventListener("click", closeCaptureModal);
+captureModal.querySelector("[data-close]").addEventListener("click", closeCaptureModal);
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !captureModal.hidden) closeCaptureModal();
 });
 
 function syncGlobalPlayPause() {
@@ -1836,6 +1853,7 @@ function scheduleScrub() {
 globalScrubber.addEventListener("input", () => {
     scrubMoved = true;
     scrubFrac = Number(globalScrubber.value) / 1000;
+    updateScrubberFill();
     const videos = scrubTargets();
     const ref = videos.reduce((a, b) => (b.duration > a.duration ? b : a), videos[0]);
     if (ref) {
@@ -1915,6 +1933,7 @@ function stepKeyScrub(dir) {
     scrubMoved = true;
     scrubFrac = clamped / ref.duration;
     globalScrubber.value = String(scrubFrac * 1000);
+    updateScrubberFill();
     globalTimeLabel.textContent = formatTime(clamped) + " / " + formatTime(ref.duration);
     applyScrub(true);
 }
@@ -1949,6 +1968,9 @@ globalScrubber.addEventListener("keydown", (e) => {
             lastKeyTarget !== null &&
             Math.abs(ref.currentTime - lastKeyTarget) <= 0.1;
         scrubFrac = ref ? (continuing ? lastKeyTarget : ref.currentTime) / ref.duration : 0;
+        // Stepping frame by frame while playback resumes on release would contradict
+        // itself, so arrow keys leave the videos paused (unlike mouse scrubbing).
+        resumeAfterScrub = [];
     }
     keyScrubDir = dir;
     clearTimeout(keyScrubTimer);
